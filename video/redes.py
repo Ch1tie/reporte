@@ -260,7 +260,7 @@ def main():
     texto, ws = palabras()
     cta = duracion(CTA)
     musicas = {"m1": a.musica1, "m2": a.musica2}
-    GAP, PRE_CTA, HOLD = 0.3, 0.35, 1.6
+    GAP, PRE_CTA, HOLD = 0.7, 0.35, 1.6  # GAP deja sonar la cola del reverb del gancho
 
     for P in PARTES:
         n = P["n"]
@@ -291,7 +291,9 @@ def main():
 
         # Audio: gancho + silencio + cuerpo + silencio + CTA, con cadena podcast suave y música
         mus, off = P["musica"]
-        fa = (f"[0:a]atrim=start={h0:.3f}:end={h1:.3f},asetpts=PTS-STARTPTS,apad=pad_dur={GAP}[ga];"
+        fa = (f"[0:a]atrim=start={h0:.3f}:end={h1:.3f},asetpts=PTS-STARTPTS,apad=pad_dur={GAP},"
+              # Gancho con efecto: reverb (varios ecos que decaen) solo en esta frase
+              "aecho=in_gain=0.85:out_gain=0.8:delays=35|61|97|143|211|293:decays=0.55|0.45|0.36|0.28|0.2|0.12[ga];"
               f"[0:a]atrim=start={b0:.3f}:end={b1:.3f},asetpts=PTS-STARTPTS,apad=pad_dur={PRE_CTA}[ba];"
               f"[1:a]asetpts=PTS-STARTPTS,apad=pad_dur={HOLD}[ca];"
               "[ga][ba][ca]concat=n=3:v=0:a=1,aresample=44100,aformat=channel_layouts=stereo,"
@@ -312,7 +314,7 @@ def main():
         marco, gancho, final = graficos(P, T)
 
         salida = os.path.join(a.salida_dir, f"Cowork_Oruro_StarCraft_Parte{n}.mp4")
-        fv = ("[0:v]split[x][y];"
+        fv = (f"[0:v]hue=s=0:enable='lt(t,{dh:.3f})',split[x][y];"  # gancho en blanco y negro
               "[x]scale=-2:480,crop=270:480,gblur=sigma=14,scale=1080:1920,eq=brightness=-0.32:saturation=0.7[bg];"
               "[y]scale=1080:608:flags=lanczos[fg];"
               "[bg][fg]overlay=0:470[v1];[v1][1:v]overlay=0:0[v2];"
