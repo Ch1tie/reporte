@@ -36,13 +36,13 @@ CANAL = "@cafe-co-work-oruro"
 PARTES = [
     {"n": 1, "titulo": "El juego como simulador de negocios", "desde": None, "hasta": "Ahora, fíjense en esto",
      "gancho": ("¿de verdad un videojuego", "gran empresa?"),
-     "texto_gancho": "¿Un videojuego puede enseñarte a dirigir una **empresa**?", "musica": ("m1", 0)},
+     "texto_gancho": "¿Un videojuego puede enseñarte a dirigir una **empresa**?", "sticker": ("🎮💼", "¿JUEGO = EMPRESA?"), "musica": ("m1", 0)},
     {"n": 2, "titulo": "Expansión, rush y talento", "desde": "Ahora, fíjense en esto", "hasta": "Quinta parada",
      "gancho": ("Es un escenario de todo o nada.", "muchísima recompensa."),
-     "texto_gancho": "Todo o nada: el **rush** de las startups", "musica": ("m2", 0)},
+     "texto_gancho": "Todo o nada: el **rush** de las startups", "sticker": ("🎰🔥", "¡TODO O NADA!"), "musica": ("m2", 0)},
     {"n": 3, "titulo": "Velocidad, eficiencia y metajuego", "desde": "Quinta parada", "hasta": None,
      "gancho": ("a lo mejor solo están", "en nivel fácil."),
-     "texto_gancho": "¿Tu empresa juega en nivel **fácil**?", "musica": ("m1", 95)},
+     "texto_gancho": "¿Tu empresa juega en nivel **fácil**?", "sticker": ("🤖🟢", "NIVEL: FÁCIL"), "musica": ("m1", 95)},
 ]
 
 VARIANTES = {
@@ -166,8 +166,13 @@ def graficos(p, T):
         <div style="margin-top:16px;font-size:32px;font-weight:600;color:#444;line-height:1.35"><span class="emo">📍</span> {html.escape(DIRECCION)}</div>
         {sigue}
       </div>'''
+    emo, etiqueta = p["sticker"]
+    sticker = f'''<div style="position:absolute;left:50%;top:774px;transform:translate(-50%,-50%) rotate(-5deg);background:#fff;border:6px solid #1d1d1f;border-radius:36px;box-shadow:16px 16px 0 #f39cf0;padding:26px 54px 30px;text-align:center">
+        <div class="emo" style="font-size:180px;line-height:1;white-space:nowrap">{html.escape(emo)}</div>
+        <div style="margin-top:14px;font-size:60px;font-weight:900;letter-spacing:.02em;color:#fff;background:#e0245e;border-radius:16px;padding:8px 26px;white-space:nowrap">{html.escape(etiqueta)}</div>
+      </div>'''
     trabajos = []
-    for nombre, cuerpo in (("marco", marco), ("gancho", gancho), ("final", final)):
+    for nombre, cuerpo in (("marco", marco), ("gancho", gancho), ("final", final), ("sticker", sticker)):
         h = os.path.join(T, f"p{n}_{nombre}.html")
         open(h, "w", encoding="utf-8").write(pagina(cuerpo))
         trabajos.append([h, os.path.join(T, f"p{n}_{nombre}.png")])
@@ -260,7 +265,7 @@ def main():
     texto, ws = palabras()
     cta = duracion(CTA)
     musicas = {"m1": a.musica1, "m2": a.musica2}
-    GAP, PRE_CTA, HOLD = 0.7, 0.35, 1.6  # GAP deja sonar la cola del reverb del gancho
+    GAP, PRE_CTA, HOLD = 0.3, 0.35, 1.6
 
     for P in PARTES:
         n = P["n"]
@@ -291,9 +296,7 @@ def main():
 
         # Audio: gancho + silencio + cuerpo + silencio + CTA, con cadena podcast suave y música
         mus, off = P["musica"]
-        fa = (f"[0:a]atrim=start={h0:.3f}:end={h1:.3f},asetpts=PTS-STARTPTS,apad=pad_dur={GAP},"
-              # Gancho con efecto: reverb (varios ecos que decaen) solo en esta frase
-              "aecho=in_gain=0.85:out_gain=0.8:delays=35|61|97|143|211|293:decays=0.55|0.45|0.36|0.28|0.2|0.12[ga];"
+        fa = (f"[0:a]atrim=start={h0:.3f}:end={h1:.3f},asetpts=PTS-STARTPTS,apad=pad_dur={GAP}[ga];"
               f"[0:a]atrim=start={b0:.3f}:end={b1:.3f},asetpts=PTS-STARTPTS,apad=pad_dur={PRE_CTA}[ba];"
               f"[1:a]asetpts=PTS-STARTPTS,apad=pad_dur={HOLD}[ca];"
               "[ga][ba][ca]concat=n=3:v=0:a=1,aresample=44100,aformat=channel_layouts=stereo,"
@@ -311,17 +314,23 @@ def main():
         # Subtítulos y gráficos
         ruta_ass = os.path.join(T, f"p{n}.ass")
         subtitulos([(ws[g0i:g1i + 1], -h0), (ws[k0:k1], dh - b0)], ruta_ass)
-        marco, gancho, final = graficos(P, T)
+        marco, gancho, final, sticker = graficos(P, T)
 
         salida = os.path.join(a.salida_dir, f"Cowork_Oruro_StarCraft_Parte{n}.mp4")
-        fv = (f"[0:v]hue=s=0:enable='lt(t,{dh:.3f})',split[x][y];"  # gancho en blanco y negro
+        # Gancho visual: blanco y negro + destello blanco + acercamiento con sacudida,
+        # el cuadro del gancho cae desde arriba y un sticker a color entra rebotando.
+        fv = (f"[0:v]hue=s=0:enable='lt(t,{dh:.3f})',split=3[x][y][z];"
               "[x]scale=-2:480,crop=270:480,gblur=sigma=14,scale=1080:1920,eq=brightness=-0.32:saturation=0.7[bg];"
               "[y]scale=1080:608:flags=lanczos[fg];"
-              "[bg][fg]overlay=0:470[v1];[v1][1:v]overlay=0:0[v2];"
-              f"[v2][2:v]overlay=0:0:enable='lt(t,{dh:.3f})'[v3];"
-              f"[v3][3:v]overlay=0:0:enable='gte(t,{t_cta:.3f})'[v4];"
-              f"[v4]subtitles='{ruta_ass}',format=yuv420p[v]")
-        sh(["ffmpeg", "-v", "error", "-y", "-i", sv, "-i", marco, "-i", gancho, "-i", final, "-i", sa,
+              "[z]scale=1242:700:flags=lanczos,crop=1080:608:"
+              "x='(iw-ow)/2+14*sin(t*50)*lt(t,0.8)':y='(ih-oh)/2+10*cos(t*43)*lt(t,0.8)'[fz];"
+              f"[bg][fg]overlay=0:470[v0];[v0][fz]overlay=0:470:enable='lt(t,{dh:.3f})'[v1];"
+              "[v1][1:v]overlay=0:0[v2];"
+              f"[v2][2:v]overlay=x=0:y='min(0,-470+470*t/0.3)':enable='lt(t,{dh:.3f})'[v3];"
+              f"[v3][5:v]overlay=x=0:y='if(lt(t,0.45),1900,max(-25*sin((t-0.67)*14)*lt(t,1.0),260*(1-(t-0.45)/0.22)))':enable='between(t,0.45,{dh:.3f})'[v3b];"
+              f"[v3b][3:v]overlay=0:0:enable='gte(t,{t_cta:.3f})'[v4];"
+              f"[v4]subtitles='{ruta_ass}',fade=t=in:st=0:d=0.35:color=white,format=yuv420p[v]")
+        sh(["ffmpeg", "-v", "error", "-y", "-i", sv, "-i", marco, "-i", gancho, "-i", final, "-i", sa, "-i", sticker,
             "-filter_complex", fv, "-map", "[v]", "-map", "4:a", "-c:v", "libx264", "-preset", "medium",
             "-crf", "21", "-r", str(FPS), "-c:a", "copy", "-shortest", "-movflags", "+faststart", salida])
         print(f"Parte {n}: {salida} ({duracion(salida):.1f} s; gancho {dh:.1f} s)")
