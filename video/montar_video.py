@@ -70,6 +70,7 @@ def main():
     p.add_argument("--musica1", required=True)
     p.add_argument("--musica2", required=True)
     p.add_argument("--narracion", default=os.path.join(D, "..", "audio", "starcraft_negocios.mp3"))
+    p.add_argument("--alineacion", default=None, help="JSON de alineación de la narración (por defecto video/alineacion.json)")
     p.add_argument("--salida", required=True)
     p.add_argument("--trabajo", required=True)
     p.add_argument("--solo-audio", action="store_true", help="reutiliza el video mudo ya montado y solo rehace el audio")
@@ -79,7 +80,7 @@ def main():
         os.makedirs(os.path.join(T, sub), exist_ok=True)
 
     total = duracion(a.narracion) + 1.5
-    tomas = calcular(total)
+    tomas = calcular(total, a.alineacion)
     # Fusiona con la anterior las tomas demasiado cortas (< 1,6 s)
     fusion = []
     for i, t in enumerate(tomas):
@@ -150,12 +151,11 @@ def main():
         "[m1][m2]acrossfade=d=3[m12];[m12][m3]acrossfade=d=3,"
         f"atrim=0:{total:.3f},loudnorm=I=-20:TP=-3,volume=0.6,"
         f"afade=t=in:d=1.5,afade=t=out:st={total - 4:.3f}:d=4[mus];"
-        # Cadena "podcast": calidez en graves, menos barro, presencia, de-esser y compresión de radio
-        "[0:a]aresample=44100,aformat=channel_layouts=stereo,highpass=f=70,"
-        "bass=g=2.5:f=130:w=0.8,equalizer=f=320:t=q:w=1.2:g=-2,"
-        "equalizer=f=3200:t=q:w=1.0:g=2.5,treble=g=1.5:f=10000,deesser=i=0.4,"
-        "acompressor=threshold=0.08:ratio=4:attack=5:release=150:makeup=2.5,"
-        "loudnorm=I=-13:TP=-1.2:LRA=7,apad=pad_dur=2,asplit=2[voz][sc];"
+        # Cadena "podcast" suave (la misma de los clips de redes): no cambia el timbre de la voz
+        "[0:a]aresample=44100,aformat=channel_layouts=stereo,"
+        "highpass=f=70,bass=g=1.5:f=120:w=0.8,deesser=i=0.3,"
+        "acompressor=threshold=0.1:ratio=2.5:attack=10:release=200:makeup=1.5,"
+        "loudnorm=I=-14:TP=-1.5:LRA=7,apad=pad_dur=2,asplit=2[voz][sc];"
         "[mus][sc]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=500[duck];"
         f"[voz][duck]amix=inputs=2:duration=first:normalize=0,atrim=0:{total:.3f},alimiter=limit=0.95[a]"
     )
