@@ -1,8 +1,8 @@
 import json, os
 from tomas import TOMAS
 D = os.path.dirname(os.path.abspath(__file__))
-def calcular(total):
-    w = json.load(open(os.path.join(D, "alineacion.json")))["words"]
+def calcular(total, alineacion=None):
+    w = json.load(open(alineacion or os.path.join(D, "alineacion.json")))["words"]
     texto, starts, pos = "", [], 0
     for x in w:
         starts.append((len(texto), x["start"])); texto += x["text"]

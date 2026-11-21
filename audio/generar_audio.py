@@ -43,6 +43,8 @@ def main():
     p.add_argument("--voz", default="chitie")
     p.add_argument("--guion", default=os.path.join(os.path.dirname(__file__), "guion_starcraft.txt"))
     p.add_argument("--salida", default=os.path.join(os.path.dirname(__file__), "starcraft_negocios.mp3"))
+    p.add_argument("--modelo", default=MODEL, help="eleven_multilingual_v2 o eleven_v3 (más expresivo, entiende [etiquetas])")
+    p.add_argument("--pausa", type=float, default=0.0, help="segundos de silencio entre párrafos")
     a = p.parse_args()
 
     voice_id, nombre = buscar_voz(a.voz)
@@ -54,12 +56,16 @@ def main():
     tmp = tempfile.mkdtemp()
     archivos, ids_previos = [], []
     for i, texto in enumerate(parrafos, 1):
-        body = {
-            "text": texto,
-            "model_id": MODEL,
-            "voice_settings": {"stability": 0.5, "similarity_boost": 0.85, "style": 0.2, "use_speaker_boost": True},
-            "previous_request_ids": ids_previos[-3:],
-        }
+        if a.modelo == "eleven_v3":
+            body = {"text": texto, "model_id": a.modelo,
+                    "voice_settings": {"stability": 0.5, "similarity_boost": 0.85, "use_speaker_boost": True}}
+        else:
+            body = {
+                "text": texto,
+                "model_id": a.modelo,
+                "voice_settings": {"stability": 0.5, "similarity_boost": 0.85, "style": 0.2, "use_speaker_boost": True},
+                "previous_request_ids": ids_previos[-3:],
+            }
         r = requests.post(
             f"{API}/text-to-speech/{voice_id}?output_format=mp3_44100_128",
             headers={**headers(), "Content-Type": "application/json"},
@@ -76,11 +82,18 @@ def main():
             ids_previos.append(r.headers["request-id"])
         print(f"  párrafo {i}/{len(parrafos)} listo")
 
+    silencio = os.path.join(tmp, "silencio.mp3")
+    if a.pausa > 0:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "anullsrc=r=44100:cl=mono", "-t", str(a.pausa), "-c:a", "libmp3lame", "-b:a", "128k", silencio], check=True)
     lista = os.path.join(tmp, "lista.txt")
     with open(lista, "w") as f:
-        f.writelines(f"file '{x}'\n" for x in archivos)
+        for k, x in enumerate(archivos):
+            if k and a.pausa > 0:
+                f.write(f"file '{silencio}'\n")
+            f.write(f"file '{x}'\n")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", lista, "-c", "copy", a.salida], check=True)
+                    "-i", lista, "-ar", "44100", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "160k", a.salida], check=True)
     print(f"Audio final: {a.salida}")
 
 
