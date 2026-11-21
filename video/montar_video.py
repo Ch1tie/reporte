@@ -80,6 +80,15 @@ def main():
 
     total = duracion(a.narracion) + 1.5
     tomas = calcular(total)
+    # Fusiona con la anterior las tomas demasiado cortas (< 1,6 s)
+    fusion = []
+    for i, t in enumerate(tomas):
+        if fusion and t[1] - t[0] < 1.6:
+            j, s0, _, spec0, anc0 = fusion[-1]
+            fusion[-1] = (j, s0, t[1], spec0, anc0)
+        else:
+            fusion.append((i,) + tuple(t))
+    tomas = fusion
 
     mudo = os.path.join(T, "mudo.mp4")
     plan = []
@@ -96,7 +105,7 @@ def main():
 
         # 3. Lista final de tomas (con división automática de las largas)
         plan = []
-        for i, (s, e, spec, anc) in enumerate(tomas):
+        for i, s, e, spec, anc in tomas:
             if spec["t"] == "orig":
                 base = os.path.join(T, "orig", spec["src"] + ".png")
                 rec = spec.get("crop")
