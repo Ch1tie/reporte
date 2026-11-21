@@ -44,6 +44,9 @@ def main():
     p.add_argument("--guion", default=os.path.join(os.path.dirname(__file__), "guion_starcraft.txt"))
     p.add_argument("--salida", default=os.path.join(os.path.dirname(__file__), "starcraft_negocios.mp3"))
     p.add_argument("--modelo", default=MODEL, help="eleven_multilingual_v2 o eleven_v3 (más expresivo, entiende [etiquetas])")
+    p.add_argument("--estabilidad", type=float, default=0.5)
+    p.add_argument("--similitud", type=float, default=0.85)
+    p.add_argument("--estilo", type=float, default=0.2, help="más alto = más expresivo (solo v2)")
     p.add_argument("--pausa", type=float, default=0.0, help="segundos de silencio entre párrafos")
     a = p.parse_args()
 
@@ -52,6 +55,10 @@ def main():
 
     with open(a.guion, encoding="utf-8") as f:
         parrafos = [x.strip() for x in f.read().split("\n\n") if x.strip()]
+    if a.modelo != "eleven_v3":
+        # Las [etiquetas] de emoción solo las entiende v3; con otros modelos se leerían en voz alta.
+        import re
+        parrafos = [re.sub(r"\[[a-z ]+\] ?", "", x) for x in parrafos]
 
     tmp = tempfile.mkdtemp()
     archivos, ids_previos = [], []
@@ -63,7 +70,7 @@ def main():
             body = {
                 "text": texto,
                 "model_id": a.modelo,
-                "voice_settings": {"stability": 0.5, "similarity_boost": 0.85, "style": 0.2, "use_speaker_boost": True},
+                "voice_settings": {"stability": a.estabilidad, "similarity_boost": a.similitud, "style": a.estilo, "use_speaker_boost": True},
                 "previous_request_ids": ids_previos[-3:],
             }
         r = requests.post(
