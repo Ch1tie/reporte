@@ -22,18 +22,16 @@ from diapositivas import renderizar  # noqa: E402
 from montar_video import (DETALLE, ESPECIALES, FPS, ORIG_T, RECORTES, clip,  # noqa: E402
                           duracion, recortar, sh)
 from tiempos import calcular  # noqa: E402
-from tomas import TOMAS  # noqa: E402
+import diapositivas  # noqa: E402
+import importlib  # noqa: E402
 
-NARRACION = os.path.join(R, "audio", "starcraft_latino_v2.mp3")
-CTA = os.path.join(R, "audio", "cta_redes.mp3")
-ALINEACION = os.path.join(D, "alineacion_redes.json")
 MAX_IMG = 4.0  # segundos máximos por imagen
 
 MARCA = "CAFÉ CO-WORK ORURO"
 DIRECCION = "Calle Pagador entre Bolívar y Sucre · acera oeste, planta alta · Oruro"
 CANAL = "@cafe-co-work-oruro"
 
-PARTES = [
+PARTES_STARCRAFT = [
     {"n": 1, "titulo": "El juego como simulador de negocios", "desde": None, "hasta": "Ahora, fíjense en esto",
      "gancho": ("¿de verdad un videojuego", "gran empresa?"),
      "texto_gancho": "¿Un videojuego puede enseñarte a dirigir una **empresa**?", "sticker": ("🎮💼", "¿JUEGO = EMPRESA?"), "musica": ("m1", 0)},
@@ -45,6 +43,34 @@ PARTES = [
      "texto_gancho": "¿Tu empresa juega en nivel **fácil**?", "sticker": ("🤖🟢", "NIVEL: FÁCIL"), "musica": ("m1", 95)},
 ]
 
+PARTES_ROLES = [
+    {"n": 1, "titulo": "Los roles en Counter-Strike", "desde": "Y ahí aparecen los roles.", "hasta": "Y fíjate, en Dota dos",
+     "gancho": ("Nadie hace todo.", "toda la jugada."),
+     "texto_gancho": "En un equipo, nadie gana **solo**", "sticker": ("🎯💣", "¿QUÉ ROL JUEGAS?"), "musica": ("m1", 0)},
+    {"n": 2, "titulo": "Los cuatro temperamentos", "desde": "Ahora, ¿por qué tú eliges", "hasta": "Y lo más loco es esto",
+     "gancho": ("Lo que eres en la partida", "lo que eres en la vida."),
+     "texto_gancho": "Tu rol en el juego revela tu **carácter**", "sticker": ("🔥💧", "¿CUÁL ERES?"), "musica": ("m2", 0)},
+    {"n": 3, "titulo": "Pedro y Tomás en el equipo de Jesús", "desde": "Pedro era el sanguíneo", "hasta": "Andrés era el flemático",
+     "gancho": ("Y fue el que negó", "tres veces."),
+     "texto_gancho": "Negó a Jesús… y siguió en el **equipo**", "sticker": ("🎣✝️", "ENTRY FRAGGER"), "musica": ("m1", 60)},
+    {"n": 4, "titulo": "David, Jonatán y Nehemías", "desde": "Pero no son solo los apóstoles.", "hasta": "Y hay más.",
+     "gancho": ("Un muchacho con una honda", "Un solo tiro."),
+     "texto_gancho": "El **AWPer** de la Biblia", "sticker": ("🪨🎯", "UN SOLO TIRO"), "musica": ("m2", 60)},
+    {"n": 5, "titulo": "Toxicidad y tilt", "desde": "Y ahora, hablemos claro.", "hasta": "Entonces, te dejo un reto",
+     "gancho": ("No puedes alabar a Dios", "partida del sábado."),
+     "texto_gancho": "¿Alabas el domingo e **insultas** el sábado?", "sticker": ("💬😡", "CHAT TÓXICO"), "musica": ("m1", 120)},
+]
+
+PROYECTOS = {
+    "starcraft": {"narracion": "starcraft_latino_v2.mp3", "cta": "cta_redes.mp3", "alineacion": "alineacion_redes.json",
+                  "tomas": "tomas", "titulo": "StarCraft y Empresa", "partes": PARTES_STARCRAFT,
+                  "salida": "Cowork_Oruro_StarCraft_Parte{n}.mp4", "final": "¿Quieres el análisis <mark>completo</mark>?"},
+    "roles": {"narracion": "roles_biblia_marto.mp3", "cta": "cta_roles.mp3", "alineacion": "alineacion_roles.json",
+              "tomas": "tomas_roles", "titulo": "Tu rol en el equipo", "partes": PARTES_ROLES,
+              "salida": "Tu_rol_en_el_equipo_Parte{n}.mp4", "final": "¿Quieres ver el video <mark>completo</mark>?"},
+}
+CFG = {}
+
 VARIANTES = {
     "big": [(0.5, 0.5, 1.0), (0.5, 0.5, 1.25), (0.5, 0.36, 1.6)],
     "duo": [(0.5, 0.5, 1.0), (0.27, 0.55, 1.6), (0.73, 0.55, 1.6)],
@@ -53,7 +79,7 @@ VARIANTES = {
 
 # ---------------------------------------------------------------- palabras
 def palabras():
-    w = json.load(open(ALINEACION))["words"]
+    w = json.load(open(CFG["alineacion"]))["words"]
     texto, out = "", []
     for x in w:
         if x["text"].strip():
@@ -76,13 +102,14 @@ def idx_frase(texto, ws, frase, desde=0):
 def pista_imagenes(a, T, total):
     for sub in ("orig", "gen", "img", "clips"):
         os.makedirs(os.path.join(T, sub), exist_ok=True)
-    for k, t in ORIG_T.items():
+    for k, t in (ORIG_T.items() if a.video else []):
         sh(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", a.video, "-frames:v", "1",
             os.path.join(T, "orig", k + ".png")])
+    TOMAS = CFG["TOMAS"]
     gen = [(f"g{i:03d}", {**s, "_id": f"g{i:03d}"}) for i, (_, s) in enumerate(TOMAS) if s["t"] != "orig"]
     renderizar(gen, os.path.join(T, "gen"))
 
-    tomas, fusion = calcular(total, ALINEACION), []
+    tomas, fusion = calcular(total, CFG["alineacion"], TOMAS), []
     for i, t in enumerate(tomas):
         if fusion and t[1] - t[0] < 1.6:
             j, s0, _, sp, an = fusion[-1]
@@ -144,8 +171,8 @@ def graficos(p, T):
     n = p["n"]
     marco = f'''
       <div class="pill" style="top:120px;font-size:30px;padding:14px 34px"><span class="emo">☕</span> {MARCA}</div>
-      <div style="position:absolute;top:225px;left:0;right:0;text-align:center;color:#fff;font-size:74px;font-weight:800;letter-spacing:-.02em;text-shadow:0 4px 18px rgba(0,0,0,.6)">StarCraft y Empresa</div>
-      <div style="position:absolute;top:330px;left:50%;transform:translateX(-50%);background:#ffd23f;color:#1d1d1f;font-size:30px;font-weight:800;padding:10px 26px;border-radius:14px;white-space:nowrap">PARTE {n} DE 3 · {html.escape(p["titulo"])}</div>
+      <div style="position:absolute;top:225px;left:0;right:0;text-align:center;color:#fff;font-size:74px;font-weight:800;letter-spacing:-.02em;text-shadow:0 4px 18px rgba(0,0,0,.6)">{html.escape(CFG["titulo"])}</div>
+      <div style="position:absolute;top:330px;left:50%;transform:translateX(-50%);background:#ffd23f;color:#1d1d1f;font-size:30px;font-weight:800;padding:10px 26px;border-radius:14px;white-space:nowrap">PARTE {n} DE {len(CFG["partes"])} · {html.escape(p["titulo"])}</div>
       <div style="position:absolute;top:464px;left:-6px;width:1092px;height:620px;border:6px solid #f6efe6;box-shadow:0 14px 0 #f39cf0"></div>
       <div style="position:absolute;top:1452px;left:60px;right:60px;background:rgba(43,29,22,.88);border:3px solid #f6efe6;border-radius:28px;padding:22px 30px;color:#f6efe6">
         <div style="font-size:30px;font-weight:700;line-height:1.3"><span class="emo">📍</span> {html.escape(DIRECCION)}</div>
@@ -156,10 +183,10 @@ def graficos(p, T):
         <div style="font-size:{64 if len(p["texto_gancho"]) < 44 else 54}px;font-weight:900;line-height:1.1;text-align:center;color:#1d1d1f;letter-spacing:-.02em">{md(p["texto_gancho"]).replace("<mark>", '<span style="color:#c4127f">').replace("</mark>", "</span>")}</div>
       </div>'''
     sigue = (f'<div style="margin-top:70px;font-size:44px;font-weight:800;color:#1d1d1f;background:#f39cf0;border:4px solid #1d1d1f;border-radius:20px;padding:18px 34px">Sigue con la Parte {n + 1} <span class="emo">👉</span></div>'
-             if n < 3 else '<div style="margin-top:70px;font-size:44px;font-weight:800;color:#1d1d1f">¡Gracias por ver la serie! <span class="emo">🙌</span></div>')
+             if n < len(CFG["partes"]) else '<div style="margin-top:70px;font-size:44px;font-weight:800;color:#1d1d1f">¡Gracias por ver la serie! <span class="emo">🙌</span></div>')
     final = f'''<div style="position:absolute;inset:0;background:#f6efe6;background-image:linear-gradient(#e7dfd3 1px,transparent 1px),linear-gradient(90deg,#e7dfd3 1px,transparent 1px);background-size:40px 40px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 70px;text-align:center">
         <div class="emo" style="font-size:150px">🎬</div>
-        <div style="font-size:70px;font-weight:900;line-height:1.1;margin-top:30px;color:#1d1d1f;letter-spacing:-.02em">¿Quieres el análisis <mark>completo</mark>?</div>
+        <div style="font-size:70px;font-weight:900;line-height:1.1;margin-top:30px;color:#1d1d1f;letter-spacing:-.02em">{CFG["final"]}</div>
         <div style="font-size:42px;font-weight:600;margin-top:34px;color:#333">Mira el video completo en nuestro canal de YouTube</div>
         <div style="margin-top:50px;background:#2b1d16;color:#fff;border-radius:26px;padding:26px 44px;font-size:52px;font-weight:800;box-shadow:12px 12px 0 #f39cf0"><span class="emo">▶️</span> {CANAL}</div>
         <div style="margin-top:70px;font-size:40px;font-weight:800;letter-spacing:.1em;color:#2b1d16"><span class="emo">☕</span> {MARCA}</div>
@@ -248,13 +275,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 # ---------------------------------------------------------------- partes
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--video", required=True)
+    p.add_argument("--video", default=None)
+    p.add_argument("--proyecto", default="starcraft", choices=list(PROYECTOS))
     p.add_argument("--musica1", required=True)
     p.add_argument("--musica2", required=True)
     p.add_argument("--trabajo", required=True)
     p.add_argument("--salida-dir", default=R)
     p.add_argument("--partes", type=int, nargs="*", help="solo estas partes (1 2 3)")
     a = p.parse_args()
+    global NARRACION, CTA, PARTES
+    c = PROYECTOS[a.proyecto]
+    CFG.update(c, alineacion=os.path.join(D, c["alineacion"]), TOMAS=importlib.import_module(c["tomas"]).TOMAS)
+    NARRACION, CTA, PARTES = os.path.join(R, "audio", c["narracion"]), os.path.join(R, "audio", c["cta"]), c["partes"]
+    if a.proyecto != "starcraft":
+        diapositivas.ILUS = os.path.join(D, "ilustraciones_" + c["tomas"])
+        diapositivas.PIE = c["titulo"] + " · Café Co-Work Oruro"
     T = a.trabajo
     os.makedirs(T, exist_ok=True)
 
@@ -316,7 +351,7 @@ def main():
         subtitulos([(ws[g0i:g1i + 1], -h0), (ws[k0:k1], dh - b0)], ruta_ass)
         marco, gancho, final, sticker = graficos(P, T)
 
-        salida = os.path.join(a.salida_dir, f"Cowork_Oruro_StarCraft_Parte{n}.mp4")
+        salida = os.path.join(a.salida_dir, CFG["salida"].format(n=n))
         # Gancho visual: blanco y negro + destello blanco + acercamiento con sacudida,
         # el cuadro del gancho cae desde arriba y un sticker a color entra rebotando.
         fv = (f"[0:v]hue=s=0:enable='lt(t,{dh:.3f})',split=3[x][y][z];"

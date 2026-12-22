@@ -66,7 +66,9 @@ def duracion(f):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--video", required=True)
+    p.add_argument("--video", default=None, help="video original (solo si las tomas usan diapositivas 'orig')")
+    p.add_argument("--tomas", default="tomas", help="módulo con la lista TOMAS")
+    p.add_argument("--pie", default="StarCraft y Empresa", help="texto del pie de las imágenes")
     p.add_argument("--musica1", required=True)
     p.add_argument("--musica2", required=True)
     p.add_argument("--narracion", default=os.path.join(D, "..", "audio", "starcraft_negocios.mp3"))
@@ -79,8 +81,13 @@ def main():
     for sub in ("orig", "gen", "img", "clips"):
         os.makedirs(os.path.join(T, sub), exist_ok=True)
 
+    import importlib
+    import diapositivas
+    diapositivas.PIE = a.pie
+    diapositivas.ILUS = os.path.join(D, "ilustraciones" if a.tomas == "tomas" else "ilustraciones_" + a.tomas)
+    TOMAS = importlib.import_module(a.tomas).TOMAS
     total = duracion(a.narracion) + 1.5
-    tomas = calcular(total, a.alineacion)
+    tomas = calcular(total, a.alineacion, TOMAS)
     # Fusiona con la anterior las tomas demasiado cortas (< 1,6 s)
     fusion = []
     for i, t in enumerate(tomas):
@@ -95,12 +102,11 @@ def main():
     plan = []
     if not (a.solo_audio and os.path.exists(mudo)):
         # 1. Diapositivas originales
-        for k, t in ORIG_T.items():
+        for k, t in (ORIG_T.items() if a.video else []):
             sh(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", a.video, "-frames:v", "1",
                 os.path.join(T, "orig", k + ".png")])
 
         # 2. Imágenes generadas
-        from tomas import TOMAS
         gen = [(f"g{i:03d}", {**s, "_id": f"g{i:03d}"}) for i, (_, s) in enumerate(TOMAS) if s["t"] != "orig"]
         renderizar(gen, os.path.join(T, "gen"))
 

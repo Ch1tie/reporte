@@ -1,7 +1,8 @@
 import json, os
 from tomas import TOMAS
 D = os.path.dirname(os.path.abspath(__file__))
-def calcular(total, alineacion=None):
+def calcular(total, alineacion=None, tomas=None):
+    tomas = tomas if tomas is not None else TOMAS
     w = json.load(open(alineacion or os.path.join(D, "alineacion.json")))["words"]
     texto, starts, pos = "", [], 0
     for x in w:
@@ -13,7 +14,7 @@ def calcular(total, alineacion=None):
             else: break
         return best
     out, cur = [], 0
-    for anc, spec in TOMAS:
+    for anc, spec in tomas:
         i = texto.find(anc, cur)
         if i < 0: raise SystemExit(f"Ancla no encontrada: {anc!r}")
         cur = i + 1

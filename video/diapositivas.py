@@ -114,16 +114,18 @@ def section(s):
 def quote(s):
     return f'''{blobs()}<div class="wrap"><div class="card" style="padding:90px 80px 60px;max-width:1040px;position:relative">
       <div style="position:absolute;top:-30px;left:40px;font-size:200px;font-weight:900;color:#f39cf0;line-height:1">“</div>
-      <div style="font-size:56px;font-weight:600;line-height:1.25">{md(s["h"])}</div>
-      <div style="font-size:26px;color:#777;margin-top:30px">— Lo que señalan los expertos</div></div></div>'''
+      <div style="font-size:{56 if len(s["h"]) < 90 else 46 if len(s["h"]) < 150 else 40}px;font-weight:600;line-height:1.25">{md(s["h"])}</div>
+      <div style="font-size:30px;color:#c43dbb;font-weight:700;margin-top:30px">— {html.escape(s.get("by", "Lo que señalan los expertos"))}</div></div></div>'''
 
+
+PIE = "StarCraft y Empresa"
 
 RENDER = {"big": big, "duo": duo, "list": lista, "flow": flow, "stat": stat, "section": section, "quote": quote}
 
 
 def pagina(spec):
     return (f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head>'
-            f'<body>{RENDER[spec["t"]](spec)}<div class="foot">StarCraft y Empresa</div></body></html>')
+            f'<body>{RENDER[spec["t"]](spec)}<div class="foot">{html.escape(PIE)}</div></body></html>')
 
 
 def renderizar(specs, salida):
