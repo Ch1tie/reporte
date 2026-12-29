@@ -23,6 +23,7 @@ from montar_video import (DETALLE, ESPECIALES, FPS, ORIG_T, RECORTES, clip,  # n
                           duracion, recortar, sh)
 from tiempos import calcular  # noqa: E402
 import diapositivas  # noqa: E402
+import tactico  # noqa: E402
 import importlib  # noqa: E402
 
 MAX_IMG = 4.0  # segundos máximos por imagen
@@ -106,7 +107,7 @@ def pista_imagenes(a, T, total):
         sh(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", a.video, "-frames:v", "1",
             os.path.join(T, "orig", k + ".png")])
     TOMAS = CFG["TOMAS"]
-    gen = [(f"g{i:03d}", {**s, "_id": f"g{i:03d}"}) for i, (_, s) in enumerate(TOMAS) if s["t"] != "orig"]
+    gen = [(f"g{i:03d}", {**s, "_id": f"g{i:03d}"}) for i, (_, s) in enumerate(TOMAS) if s["t"] not in ("orig", "anim")]
     renderizar(gen, os.path.join(T, "gen"))
 
     tomas, fusion = calcular(total, CFG["alineacion"], TOMAS), []
@@ -119,6 +120,9 @@ def pista_imagenes(a, T, total):
 
     plan = []
     for i, s, e, spec, _ in fusion:
+        if spec["t"] == "anim":
+            plan.append((s, e, {**spec, "pie": diapositivas.PIE}, None))
+            continue
         if spec["t"] == "orig":
             base = os.path.join(T, "orig", spec["src"] + ".png")
             rec = spec.get("crop")
@@ -133,10 +137,13 @@ def pista_imagenes(a, T, total):
             plan.append((s + (e - s) * k / n, s + (e - s) * (k + 1) / n, base, vars_[k % len(vars_)]))
 
     def hacer(k):
-        s, e, base, (cx, cy, z) = plan[k]
+        s, e, base, reg = plan[k]
+        n, dst = round(e * FPS) - round(s * FPS), os.path.join(T, "clips", f"{k:03d}.mp4")
+        if isinstance(base, dict):
+            return tactico.render(base, n, dst)
         img = os.path.join(T, "img", f"{k:03d}.png")
-        recortar(base, img, cx, cy, z)
-        clip(img, round(e * FPS) - round(s * FPS), k, os.path.join(T, "clips", f"{k:03d}.mp4"))
+        recortar(base, img, *reg)
+        clip(img, n, k, dst)
 
     with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as ex:
         list(ex.map(hacer, range(len(plan))))

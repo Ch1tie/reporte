@@ -14,6 +14,7 @@ D = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, D)
 from diapositivas import renderizar  # noqa: E402
 from tiempos import calcular  # noqa: E402
+import tactico  # noqa: E402
 
 FPS = 25
 W, H = 1280, 720
@@ -107,12 +108,15 @@ def main():
                 os.path.join(T, "orig", k + ".png")])
 
         # 2. Imágenes generadas
-        gen = [(f"g{i:03d}", {**s, "_id": f"g{i:03d}"}) for i, (_, s) in enumerate(TOMAS) if s["t"] != "orig"]
+        gen = [(f"g{i:03d}", {**s, "_id": f"g{i:03d}"}) for i, (_, s) in enumerate(TOMAS) if s["t"] not in ("orig", "anim")]
         renderizar(gen, os.path.join(T, "gen"))
 
         # 3. Lista final de tomas (con división automática de las largas)
         plan = []
         for i, s, e, spec, anc in tomas:
+            if spec["t"] == "anim":
+                plan.append((s, e, {**spec, "pie": a.pie}, None))
+                continue
             if spec["t"] == "orig":
                 base = os.path.join(T, "orig", spec["src"] + ".png")
                 rec = spec.get("crop")
@@ -132,11 +136,15 @@ def main():
 
         # 4. Imágenes 1920x1080 por toma y clips
         def hacer(k):
-            s, e, base, (cx, cy, z) = plan[k]
-            img = os.path.join(T, "img", f"{k:03d}.png")
-            recortar(base, img, cx, cy, z)
+            s, e, base, reg = plan[k]
             n = round(e * FPS) - round(s * FPS)
-            clip(img, n, k, os.path.join(T, "clips", f"{k:03d}.mp4"))
+            dst = os.path.join(T, "clips", f"{k:03d}.mp4")
+            if isinstance(base, dict):
+                tactico.render(base, n, dst)
+                return k
+            img = os.path.join(T, "img", f"{k:03d}.png")
+            recortar(base, img, *reg)
+            clip(img, n, k, dst)
             return k
 
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as ex:
